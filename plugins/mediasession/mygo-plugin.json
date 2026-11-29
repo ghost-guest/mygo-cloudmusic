@@ -1,0 +1,22 @@
+{
+  "mobile": {
+    "id": "mediasession",
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "MediaSessionPlugin",
+      "permissions": [
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "WAKE_LOCK",
+        "POST_NOTIFICATIONS"
+      ],
+      "dependencies": [
+        "androidx.core:core-ktx:1.13.1",
+        "androidx.media:media:1.7.0"
+      ],
+      "application": [
+        "<service android:name=\"dev.mygo.MediaPlaybackService\" android:foregroundServiceType=\"mediaPlayback\" android:exported=\"false\" />"
+      ]
+    }
+  }
+}

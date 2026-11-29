@@ -190,6 +190,12 @@ func (a *app) clearSearchHistory() {
 
 func (a *app) searchPage(c *ui.Context) {
 	r := a.route
+	// A phone opens 搜索 from its tab, before any word: a field to type in,
+	// not a search of nothing.
+	if a.phoneScreen(c) && r.query == "" {
+		a.phoneSearchLanding(c)
+		return
+	}
 	d := a.searches[r]
 	header := func(c *ui.Context) { a.searchHeader(c, d) }
 	more := func() { a.moreResults(r, d) }
@@ -282,7 +288,16 @@ func (a *app) searchHeader(c *ui.Context, d *searchData) {
 			}
 		}
 	}
-	a.heading(c, "“"+r.query+"”", sub)
+	// A phone has no sidebar for the field: it sits over the results, with
+	// the count under it, and the source under the kinds, which take the row
+	// to themselves.
+	phone := a.phoneScreen(c)
+	if phone {
+		a.searchField(c)
+		ui.Text(c, sub).FontSize(12.5).TextColor(a.pal.muted).Margin(0, 0, 14, 0)
+	} else {
+		a.heading(c, "“"+r.query+"”", sub)
+	}
 	ui.Row(c).Margin(0, 0, 18, 0).Gap(12).AlignItems(ui.Center).Children(func() {
 		labels := make([]string, len(kinds))
 		for i, k := range kinds {
@@ -292,8 +307,13 @@ func (a *app) searchHeader(c *ui.Context, d *searchData) {
 			r.kind = kinds[at].kind
 			a.show(r)
 		}
-		a.sourceSelect(c, r)
+		if !phone {
+			a.sourceSelect(c, r)
+		}
 	})
+	if phone {
+		a.searchSourceSelect(c)
+	}
 }
 
 // sourceOptions returns the "来源" choices: NetEase, then each platform an

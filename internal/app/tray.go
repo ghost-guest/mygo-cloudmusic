@@ -36,6 +36,10 @@ var appIcons = []struct{ id, label string }{
 // showsTray tells whether the app's icon shows in the menu bar or the
 // notification area.
 func showsTray(s settings) bool {
+	if mobile {
+		// A phone's notification is the player's, not an icon of its own.
+		return false
+	}
 	return runtime.GOOS != "darwin" || s.AppIcon != "dock"
 }
 

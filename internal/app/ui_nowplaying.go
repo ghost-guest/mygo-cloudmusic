@@ -124,6 +124,10 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *netease.Track, art *artwork, acc
 	if a.npPane != paneWall {
 		a.wallState.track = 0
 	}
+	if a.phoneScreen(c) {
+		a.nowPlayingPhone(c, tr, art, accent, w, h)
+		return
+	}
 	{
 		// The top strip drags the window; the chevron closes the view,
 		// showing only while the pointer is in the window, as the pane tabs do.
@@ -390,7 +394,17 @@ func (a *app) stageBar(c *ui.Context, tr *netease.Track, art *artwork, accent ui
 }
 
 func (a *app) paneTab(c *ui.Context, i int, label string) {
-	b := ui.ButtonBase(c.Key(i)).Padding(6, 14).Radius(999).FocusRing(false).Label(label)
+	// A phone has one row for five tabs: they sit closer together, and the
+	// comments keep their name without the count that widens them.
+	pad, font := float32(14), float32(13)
+	phone := a.phoneScreen(c)
+	if phone {
+		pad, font = 10, 12.5
+		if i == paneComments {
+			label = "评论"
+		}
+	}
+	b := ui.ButtonBase(c.Key(i)).Padding(6, pad).Radius(999).FocusRing(false).Label(label)
 	bg, fg := ui.Transparent, white.Alpha(0.55)
 	if a.npPane == i {
 		bg, fg = white.Alpha(0.14), white
@@ -399,8 +413,8 @@ func (a *app) paneTab(c *ui.Context, i int, label string) {
 	}
 	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
 	b.Children(func() {
-		if i != paneComments {
-			ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(fg)
+		if i != paneComments || phone {
+			ui.Text(c, label).FontSize(font).FontWeight(600).TextColor(fg)
 			return
 		}
 		// The count rolls as it changes, from one song's to the next.
@@ -408,7 +422,7 @@ func (a *app) paneTab(c *ui.Context, i int, label string) {
 		if n > 0 {
 			text = " " + count(n)
 		}
-		ui.Text(c, "评论").FontSize(13).FontWeight(600).TextColor(fg)
+		ui.Text(c, "评论").FontSize(font).FontWeight(600).TextColor(fg)
 		rollCount(c, &a.tabCount, n, text, fg)
 	})
 	if b.Clicked() {

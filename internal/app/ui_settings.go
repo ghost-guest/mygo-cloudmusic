@@ -56,9 +56,26 @@ func (a *app) settingsView(c *ui.Context) {
 	c.SetTheme(&t)
 	c.Root().Background(p.sidebar)
 	c.OnShortcut(ui.Cmd, ui.KeyW, func() { a.settingsWin.Close() })
+	// A phone has no title bar to close the window from: back does it, and
+	// a header at the top of the list says so.
+	if mobile {
+		c.OnShortcut(0, ui.KeyEscape, func() { a.settingsWin.Close() })
+	}
 	s := &a.settings
 
-	ui.Scroll(c).Fill().Padding(24, 28, 32, 28).Gap(8).Children(func() {
+	bottom := float32(32)
+	if mobile {
+		bottom = 56 // over the gesture bar
+	}
+	ui.Scroll(c).Fill().Padding(24, 28, bottom, 28).Gap(8).Children(func() {
+		if mobile {
+			ui.Row(c).Height(phoneTop).Gap(4).AlignItems(ui.Center).Children(func() {
+				if iconButton(c.Key("settings-back"), iconBack, 20, p.muted, "返回").Clicked() {
+					a.settingsWin.Close()
+				}
+				ui.Text(c, "设置").FontSize(15).FontWeight(600)
+			})
+		}
 		group := func(title string, rows func()) {
 			ui.Text(c, title).FontSize(12).FontWeight(600).TextColor(p.muted).Margin(14, 4, 4, 4)
 			ui.Column(c).Radius(12).Background(p.bg).Border(1, p.hairline).Dividers(1, p.hairline).Children(rows)

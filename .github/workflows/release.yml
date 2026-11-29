@@ -90,3 +90,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: go tool mygo build -platform "${{ matrix.platform }}" -upload
+
+  android:
+    needs: draft-release
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v7
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install the SDK packages
+        run: sdkmanager --install platform-tools "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+      # The key that signs the APKs, base64 in a secret: a phone that has
+      # one build only installs the next if both carry the same signature.
+      - name: Write the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || {
+            echo "Secrets missing: add ANDROID_KEYSTORE_B64 (base64 of .signing/release.jks)," >&2
+            echo "ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_PASSWORD to this repository." >&2
+            exit 1
+          }
+          mkdir -p .signing
+          printf '%s' "$KEYSTORE_B64" | base64 -d > .signing/release.jks
+      - name: Build the APKs
+        env:
+          MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MYGO_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: scripts/android-release.sh
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" build/release/*.apk --clobber

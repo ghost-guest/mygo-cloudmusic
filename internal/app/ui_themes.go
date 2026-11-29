@@ -62,6 +62,15 @@ func (a *app) themeSection(c *ui.Context) {
 		}
 	}
 	ui.Row(c).Margin(0, 0, 18, 0).Children(func() {
+		if a.phoneScreen(c) {
+			// Eight themes run off the edge of a phone's row: a dropdown
+			// lists them all.
+			chosen := a.themeName
+			if ui.Select(c.Key("theme-select"), &chosen, homeThemes).Label("主题歌单").Grow(1).Changed() {
+				a.loadTheme(chosen)
+			}
+			return
+		}
 		if segmented(c.Key("theme"), &at, homeThemes...) {
 			a.loadTheme(homeThemes[at])
 		}

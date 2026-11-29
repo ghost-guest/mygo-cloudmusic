@@ -2,7 +2,7 @@
   "name": "MyGo 云音乐",
   "identifier": "dev.egoist.cloudmusic",
   "slug": "mygo-cloudmusic",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "out": "build",
   "updates": {
     "publicKey": "Zfiq52OS5rT1G6iRYbOcaBV5+wtrn88s/lPMzdJDPZo=",
@@ -24,5 +24,15 @@
       "Player"
     ],
     "webview": false
+  },
+  "android": {
+    "minSdk": 26,
+    "keystore": ".signing/release.jks",
+    "keyAlias": "mygo",
+    "adaptiveIcon": {
+      "foreground": "resources/icon.png",
+      "background": "#141416"
+    },
+    "splash": "#141416"
   }
 }

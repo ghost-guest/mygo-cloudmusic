@@ -108,8 +108,7 @@ func (a *app) homeSkeleton(c *ui.Context, s shimmer) {
 }
 
 func (a *app) chartCardsSkeleton(c *ui.Context, s shimmer) {
-	cols := min(4, max(2, a.columns(c, 260)))
-	ui.Grid(c).Columns(cols).Gap(20).Children(func() {
+	ui.Grid(c).Columns(a.chartColumns(c)).Gap(20).Children(func() {
 		for i := range 4 {
 			ui.Row(c.Key(i)).Gap(14).Padding(12).Radius(14).AlignItems(ui.Center).Background(a.pal.hover).Children(func() {
 				s.bone(c, 9).Size(84, 84)

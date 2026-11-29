@@ -340,17 +340,23 @@ func (a *app) artistHeader(c *ui.Context, d *artistData) {
 	if a.artistTab == artistLatest && d.latest != nil {
 		songs = d.latest
 	}
-	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 8, 0).Children(func() {
+	// A phone has less width to give: the photo gives way, so the name,
+	// the numbers and the buttons keep their room beside it.
+	cover, gap, title := float32(artistPhotoSize), float32(28), float32(30)
+	if a.phoneScreen(c) {
+		cover, gap, title = 116, 16, 22
+	}
+	ui.Row(c).Gap(gap).AlignItems(ui.End).Padding(0, 0, 8, 0).Children(func() {
 		photo := ar.Avatar
 		if photo == "" {
 			photo = ar.PicURL
 		}
-		ui.Box(c).Size(artistPhotoSize, artistPhotoSize).Radius(artistPhotoSize/2).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
-			a.coverFill(c, photo, 600, artistPhotoSize/2)
+		ui.Box(c).Size(cover, cover).Radius(cover/2).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
+			a.coverFill(c, photo, 600, cover/2)
 		})
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
 			ui.Text(c, "歌手").FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, ar.Name).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
+			ui.Text(c, ar.Name).FontSize(title).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
 			var meta []string
 			if aka := distinct(append([]string{ar.Trans}, ar.Alias...)); len(aka) > 0 {
 				meta = append(meta, strings.Join(aka, " / "))
@@ -365,7 +371,11 @@ func (a *app) artistHeader(c *ui.Context, d *artistData) {
 			if d := strings.TrimSpace(ar.BriefDesc); d != "" {
 				ui.Text(c, strings.ReplaceAll(d, "\n", " ")).FontSize(12.5).TextColor(p.muted).MaxLines(2).LineHeight(1.45).Margin(2, 0, 0, 0)
 			}
-			ui.Row(c).Gap(10).Margin(10, 0, 0, 0).Children(func() {
+			btns := ui.Row(c).Gap(10).Margin(10, 0, 0, 0)
+			if a.phoneScreen(c) {
+				btns.Wrap() // three buttons do not fit beside a photo
+			}
+			btns.Children(func() {
 				if pillButton(c.Key("play"), iconPlay, "播放", p.accent, p.onAccent).Clicked() {
 					if a.pl.Shuffle() {
 						a.pl.ToggleShuffle()

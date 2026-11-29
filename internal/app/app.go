@@ -110,19 +110,23 @@ type app struct {
 	source      string                // an imported source's platform the search runs on, else ""
 	suggestions suggestState          // what the search field's query may be after
 
-	nowPlaying  bool
-	npOpen      bool      // Now Playing as it last showed: open or not
-	npChangedAt time.Time // when it last opened or closed
-	npPane      int       // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
-	npPaneTop   float32   // how far the cover beside the pane starts below its top
-	lyricScroll ui.ScrollState
-	lyricGlide  lyricGlide
-	lyricAt     int
-	lyricTrack  int64
-	queueList   ui.ListState
-	queueAt     int // the row of the queue pane last scrolled to, -1 while it is hidden
-	comments    commentState
-	tabCount    rollState // the count on the comments' tab, as it rolls
+	nowPlaying bool
+	phone      phoneTab // which of a phone's tabs shows, under its page
+	// notifyStarted says the phone's notification is up, so that the app
+	// updates it rather than starting it again.
+	notifyStarted bool
+	npOpen        bool      // Now Playing as it last showed: open or not
+	npChangedAt   time.Time // when it last opened or closed
+	npPane        int       // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
+	npPaneTop     float32   // how far the cover beside the pane starts below its top
+	lyricScroll   ui.ScrollState
+	lyricGlide    lyricGlide
+	lyricAt       int
+	lyricTrack    int64
+	queueList     ui.ListState
+	queueAt       int // the row of the queue pane last scrolled to, -1 while it is hidden
+	comments      commentState
+	tabCount      rollState // the count on the comments' tab, as it rolls
 
 	fmMode        int    // the FM mode chosen, in fmModes
 	radioStarting string // the radio asked for its first songs, or ""
@@ -215,7 +219,11 @@ func Run() error {
 		cacheUsed:  -1,
 	}
 	moveOldData()
-	a.useUpdater()
+	if mobile {
+		a.useMediaSession()
+	} else {
+		a.useUpdater()
+	}
 	mygo.App.WhenReady(func() {
 		a.settings = loadSettings()
 		a.settings.applyAppearance()
@@ -234,27 +242,14 @@ func Run() error {
 		a.pl.Changed = func() {
 			a.keepSession()
 			a.syncCaptions()
+			a.syncNotification()
 		}
 		a.volume = a.settings.Volume
 		a.pl.SetVolume(a.volume)
-		a.win = mygo.NewWindow(mygo.WindowOptions{
-			Title:         mygo.App.Name(),
-			Width:         1180,
-			Height:        780,
-			MinWidth:      880,
-			MinHeight:     580,
-			StateKey:      "main",
-			TitleBarStyle: mygo.TitleBarHidden,
-			// As tall as the edge over a page (Linux, Windows).
-			TitleBarHeight: buttonsHeight,
-			// Inset from the corner, within the sidebar, as macOS 26's
-			// apps with a sidebar place them.
-			TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
-			Vibrancy:             mygo.VibrancySidebar,
-			BackgroundColor:      "light-dark(#ffffff, #141416)",
-			Content:              ui.View(a.view),
-		})
-		a.setMenu()
+		a.win = mygo.NewWindow(a.windowOptions(ui.View(a.view)))
+		if !mobile {
+			a.setMenu()
+		}
 		a.boot()
 		// The notch player is macOS's, over its menu bar: elsewhere it would
 		// hang at the top of the screen as a black box.
@@ -280,6 +275,10 @@ func Run() error {
 				return
 			}
 			e.PreventDefault()
+			if mobile {
+				// A phone leaves the app in the background, playing on.
+				return
+			}
 			if runtime.GOOS == "darwin" || a.tray != nil {
 				a.win.Hide()
 			} else {

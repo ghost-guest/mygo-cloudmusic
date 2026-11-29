@@ -38,6 +38,13 @@ func (a *app) view(c *ui.Context) {
 	}
 	npOpen, npSettled := a.npState(c)
 	root.Children(func() {
+		if a.phoneScreen(c) {
+			// A phone has no room for the sidebar: its page fills the
+			// window, the tabs take the foot, and what plays over them.
+			a.phoneBody(c)
+			a.nowPlayingLayer(c, npOpen, npSettled)
+			return
+		}
 		page := ui.Row(c).Fill().AlignItems(ui.Stretch)
 		page.Children(func() {
 			if npOpen && npSettled {
@@ -94,12 +101,25 @@ func (a *app) shortcuts(c *ui.Context) {
 			}
 		}
 	}
+	if a.phoneScreen(c) {
+		// Android's back is Escape: it leaves Now Playing, then the tab's
+		// page, then the page opened before.
+		c.OnShortcut(0, ui.KeyEscape, func() { a.phoneBack() })
+	}
 }
 
 // go opens a page, remembering the one before for the back button, and
 // closes Now Playing over it, though it is the page open.
 func (a *app) open(r route) {
 	a.nowPlaying = false
+	// On a phone, what opens shows as its tab's page: the sidebar's lists
+	// are a page of their own there.
+	switch r.page {
+	case pageSearch:
+		a.phone = phoneSearch
+	default:
+		a.phone = phoneHome
+	}
 	if r == a.route {
 		return
 	}
@@ -255,6 +275,11 @@ const pageGap = 12
 // insets returns the room the bars over a page take at its top and its
 // bottom: pages pad their content by it, and scroll under the bars.
 func (a *app) insets(c *ui.Context) (top, bottom float32) {
+	if a.phoneScreen(c) {
+		// The back button's band, and nothing at the foot: the bar of what
+		// plays and the tabs take the room below, rather than over it.
+		return phoneTop, 0
+	}
 	top = topBar(c)
 	if runtime.GOOS == "darwin" {
 		// The edge reaches a little below the traffic lights' strip.
@@ -322,11 +347,15 @@ func edgeShown(el ui.Element, under bool) float32 {
 // the back button once there is a page to go back to.
 func (a *app) pageTop(c *ui.Context) {
 	top, _ := a.insets(c)
+	left := float32(20)
+	if a.phoneScreen(c) {
+		left = 12
+	}
 	edge := ui.Box(c.Key("top-edge")).Absolute().Top(0).Left(0).Right(0).Height(top).DragWindow().
 		Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
 	edge.Opacity(edgeShown(edge, a.underTop))
 	if len(a.history) > 0 || len(a.forward) > 0 {
-		ui.Row(c).Absolute().Top(0).Left(20).Height(topBar(c)).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Absolute().Top(0).Left(left).Height(top).AlignItems(ui.Center).Children(func() {
 			back := iconButton(c.Key("back"), iconBack, 18, a.pal.muted, "返回").Disabled(len(a.history) == 0)
 			if len(a.history) == 0 {
 				back.Opacity(0.35)

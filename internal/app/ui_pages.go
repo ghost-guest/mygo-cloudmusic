@@ -66,8 +66,7 @@ func (a *app) homePage(c *ui.Context) {
 
 		a.section(c, "官方榜单")
 		official := a.charts[:min(4, len(a.charts))]
-		cols := min(4, max(2, a.columns(c, 260)))
-		ui.Grid(c).Columns(cols).Gap(20).Children(func() {
+		ui.Grid(c).Columns(a.chartColumns(c)).Gap(20).Children(func() {
 			for i := range official {
 				a.chartCard(c.Key(official[i].ID), &official[i])
 			}
@@ -107,8 +106,7 @@ func (a *app) chartsPage(c *ui.Context) {
 			return
 		}
 		official := a.charts[:min(4, len(a.charts))]
-		cols := min(4, max(2, a.columns(c, 260)))
-		ui.Grid(c).Columns(cols).Gap(20).Children(func() {
+		ui.Grid(c).Columns(a.chartColumns(c)).Gap(20).Children(func() {
 			for i := range official {
 				a.chartCard(c.Key(official[i].ID), &official[i])
 			}
@@ -205,6 +203,16 @@ func (a *app) coverPlayButton(c *ui.Context, shown bool, play func()) {
 }
 
 // chartCard shows a chart with its top three songs beside its cover.
+// chartColumns is how many chart cards share a row. Two on a phone leave
+// each card narrower than its cover and its three preview lines, which
+// ellipsize to nothing; one card takes the row instead.
+func (a *app) chartColumns(c *ui.Context) int {
+	if a.phoneScreen(c) {
+		return 1
+	}
+	return min(4, max(2, a.columns(c, 260)))
+}
+
 func (a *app) chartCard(c *ui.Context, pl *netease.Playlist) {
 	p := a.pal
 	card := ui.ButtonBase(c).Gap(14).Padding(12).Radius(14).AlignItems(ui.Center).FocusRing(false).Label(pl.Name)
@@ -256,8 +264,13 @@ func (a *app) playlistPage(c *ui.Context) {
 
 func (a *app) playlistHeader(c *ui.Context, pl *netease.Playlist) {
 	p := a.pal
-	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
-		ui.Box(c).Size(212, 212).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
+	// A phone's cover is smaller, to leave the words beside it room.
+	cover, gap, title := float32(212), float32(28), float32(30)
+	if a.phoneScreen(c) {
+		cover, gap, title = 116, 16, 22
+	}
+	ui.Row(c).Gap(gap).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
+		ui.Box(c).Size(cover, cover).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
 			a.coverFill(c, pl.Cover(), 600, 14)
 		})
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
@@ -266,7 +279,7 @@ func (a *app) playlistHeader(c *ui.Context, pl *netease.Playlist) {
 				kind = "榜单 · " + pl.UpdateFreq
 			}
 			ui.Text(c, kind).FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, pl.Name).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
+			ui.Text(c, pl.Name).FontSize(title).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
 			var meta []string
 			if pl.Creator.Nickname != "" {
 				meta = append(meta, pl.Creator.Nickname)
@@ -279,7 +292,11 @@ func (a *app) playlistHeader(c *ui.Context, pl *netease.Playlist) {
 			if d := strings.TrimSpace(pl.Description); d != "" {
 				ui.Text(c, strings.ReplaceAll(d, "\n", " ")).FontSize(12.5).TextColor(p.muted).MaxLines(2).LineHeight(1.45).Margin(2, 0, 0, 0)
 			}
-			ui.Row(c).Gap(10).Margin(10, 0, 0, 0).Children(func() {
+			btns := ui.Row(c).Gap(10).Margin(10, 0, 0, 0)
+			if a.phoneScreen(c) {
+				btns.Wrap()
+			}
+			btns.Children(func() {
 				if pillButton(c.Key("play"), iconPlay, "播放", p.accent, p.onAccent).Clicked() {
 					if a.pl.Shuffle() {
 						a.pl.ToggleShuffle()

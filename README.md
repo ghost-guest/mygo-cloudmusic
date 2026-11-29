@@ -96,6 +96,82 @@ go test ./internal/...            # 运行测试
 go tool mygo build -platform "darwin/arm64,darwin/amd64,windows/amd64" -sign - -skip-notarize
 ```
 
+## Android
+
+同一份 Go 代码也跑在 Android 上。从 MyGo v0.10 起，原生 UI 在手机上用 OpenGL ES 绘制，`audio` 走 AudioTrack，界面、音源、播放队列、缓存都是同一套代码，没有另写一份端。
+
+### 需要什么
+
+| 组件 | 版本 | 安装 |
+| --- | --- | --- |
+| JDK | 17 | `brew install openjdk@17` |
+| Android SDK | platform 36、build-tools 36 | `sdkmanager` 或 Android Studio |
+| NDK | 27 及以上（本机 28.2） | 同上，SDK Tools › NDK |
+| 模拟器 | Android 36 的 arm64-v8a 镜像 | 同上，SDK Tools › Android Emulator |
+
+路径都在 `scripts/android-env.sh` 里，构建前 source 一次：
+
+```bash
+source scripts/android-env.sh
+```
+
+### 构建
+
+```bash
+go tool mygo build -platform android          # build/android/*.apk 与 *.aab
+go tool mygo build -platform android/arm64   # 只打 arm64-v8a
+```
+
+首次构建要下 Gradle、AGP 和 Kotlin 的依赖（约 1～2 GB）。本机在 `~/.gradle/init.d/mirrors.gradle` 里挂了阿里云的 Maven 镜像，镜像不通时自动回落到官方源。
+
+### 发版：给别人下载就能装
+
+`scripts/android-release.sh` 打两个包到 `build/release/`，都用发布密钥签名：
+
+| 文件 | 大小 | 给谁 |
+|---|---|---|
+| `mygo-cloudmusic-<版本>-arm64.apk` | 约 29 MB | 2017 年后的手机，绝大多数 |
+| `mygo-cloudmusic-<版本>-universal.apk` | 约 83 MB | 32 位老机、Chromebook、模拟器 |
+
+签名密钥在 `.signing/release.jks`（已被 `.gitignore` 挡在仓库外），密码在 `~/.config/mygo-cloudmusic/signing.txt`，脚本自己读。**这两样丢了就再也发不了能覆盖升级的包**：换了密钥，已装的 App 必须先卸载才能装新的。
+
+推一个 tag 就走 GitHub Actions 自动发草稿 Release（`.github/workflows/release.yml` 的 `android` 作业），需要在仓库 Secrets 里加：
+
+```bash
+base64 -i .signing/release.jks | pbcopy   # → ANDROID_KEYSTORE_B64
+cat ~/.config/mygo-cloudmusic/signing.txt # → ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_PASSWORD（两者相同）
+```
+
+装机时手机会提示「未知来源」，选「仍要安装」即可；APK 只申请网络、通知和前台播放服务三个权限。
+
+### 在模拟器上验证
+
+模拟器没有窗口，全部由 `scripts/android-emulator.sh` 用 adb 驱动，脚本或 Agent 都能直接跑：
+
+```bash
+scripts/android-avd.sh                 # 首次：写一个 AVD（avdmanager 对非它自己装的镜像会报 null）
+scripts/android-emulator.sh start      # 冷启动约 50 秒
+scripts/android-verify.sh              # 装包、启动、截图，并检查是否崩溃
+scripts/android-emulator.sh shot /tmp/a.png
+scripts/android-emulator.sh tap 540 2000
+scripts/android-emulator.sh text "七里香"
+scripts/android-emulator.sh logcat
+scripts/android-emulator.sh stop
+```
+
+`mygo dev -platform android` 也认这台模拟器：改完 Go 代码两秒左右回到屏幕上。
+
+### 手机上和桌面不同的地方
+
+- **导航**：窗口窄于 760 点时（手机就是），侧边栏变成底部的「推荐 / 搜索 / 我的」三个标签，播放条压在标签之上，正在播放占满整屏；桌面上仍是原来的侧边栏。
+- **搜索**：「搜索」标签自己带输入框，不用先去侧边栏；结果页把来源下拉放到第二行，六个分类才排得下。
+- **设置**：手机没有菜单栏，入口是「我的」页底部的「设置」；设置页顶部带返回箭头，安卓返回键也能关。
+- **详情页**：歌手、专辑、歌单的封面在窄屏缩到 116 点，按钮排不下时换行，其余与桌面一致。
+- **后台播放**：`plugins/mediasession` 是随 App 一起编译的前台服务，通知栏、锁屏、耳机线控都能播放/暂停/上一首/下一首/拖动，通知带封面与进度。系统来电等抢占音频焦点时会自动暂停。
+- **桌面独有的**：菜单栏、托盘图标、刘海播放器、Dock 图标、自动更新、Command 快捷键，在手机上都不注册。
+- **播客转写字幕**：本机转写依赖 sherpa-onnx 的动态库，目前只提供 macOS / Linux / Windows 版，Android 上该入口不可见。
+- **数据目录**：登录态、缓存、音源脚本都在 App 私有目录，登录态经 Android Keystore 加密。
+
 ## 跟进上游
 
 ```bash
