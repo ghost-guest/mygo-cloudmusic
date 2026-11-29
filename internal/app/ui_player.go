@@ -69,9 +69,11 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 		knob = 1
 	}
 	knob = s.AnimateTo("knob", knob, ui.Snappy)
-	// The smoke settles away as the music pauses, and while dragging.
+	// The smoke settles away as the music pauses, and while dragging. A
+	// phone leaves it out: it draws blurred wisps and asks for a frame at a
+	// time, which keeps the window repainting while nothing moves.
 	smoking := float32(0)
-	if smoke.A > 0 && a.settings.Smoke && pl.Playing() && !pl.Loading() && !st.active {
+	if smoke.A > 0 && a.settings.Smoke && pl.Playing() && !pl.Loading() && !st.active && !a.phoneScreen(c) {
 		smoking = 1
 	}
 	smoking = s.AnimateTo("smoke", smoking, ui.Animation{Duration: 600 * time.Millisecond})
@@ -354,9 +356,14 @@ func (a *app) playerBar(c *ui.Context) {
 		a.picked = pickedUp{}
 	}
 	// Over the foot of the page: while content is under it, its edge frosts
-	// it, with a hairline along the top.
+	// it, with a hairline along the top. A phone fades its background over
+	// the content instead: a frost is a blur of that strip on every frame.
+	edgeFill := glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg}
+	if a.phoneScreen(c) {
+		edgeFill.Hard = false
+	}
 	edge := ui.Box(c.Key("bottom-edge")).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight).
-		Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
+		Material(edgeFill)
 	edge.Opacity(edgeShown(edge, a.underBottom))
 	// The controls keep the middle, between sides that share what is left:
 	// narrower, the middle gives up to 140 DIPs, and what plays keeps room
@@ -378,7 +385,7 @@ func (a *app) playerBar(c *ui.Context) {
 			hovered := info.Hovered()
 			info.Children(func() {
 				ui.Box(c).Size(48, 48).Shrink(0).Children(func() {
-					a.cover(c, tr.Album.PicURL, 120, 48, 8).Shadow(0, 2, 8, 0, p.cardShade)
+					a.cardShadow(c, a.cover(c, tr.Album.PicURL, 120, 48, 8), 2, 8, 0, p.cardShade)
 					if hovered {
 						ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(8).Center().
 							Background(ui.RGBA(0, 0, 0, 0.35)).TextColor(ui.RGB(255, 255, 255)).Children(func() {

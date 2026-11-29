@@ -221,6 +221,7 @@ func Run() error {
 	moveOldData()
 	if mobile {
 		a.useMediaSession()
+		a.paceWindow()
 	} else {
 		a.useUpdater()
 	}

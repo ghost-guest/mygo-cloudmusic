@@ -145,9 +145,9 @@ func (a *app) coverCard(c *ui.Context, name, cover string, playCount float64, su
 		lift := ui.Pose{}
 		if hovered {
 			lift = ui.Pose{Y: -3}
-			art.Shadow(0, 12, 28, -6, p.cardShade)
+			art = a.cardShadow(c, art, 12, 28, -6, p.cardShade)
 		} else {
-			art.Shadow(0, 2, 8, -2, p.cardShade)
+			art = a.cardShadow(c, art, 2, 8, -2, p.cardShade)
 		}
 		art.AnimatePose(lift, ui.Snappy)
 		art.Children(func() {
@@ -223,7 +223,7 @@ func (a *app) chartCard(c *ui.Context, pl *netease.Playlist) {
 	}
 	card.Background(card.AnimateColor("bg", bg, ui.Animation{Duration: 140 * time.Millisecond}))
 	card.Children(func() {
-		ui.Box(c).Size(84, 84).Radius(9).Shadow(0, 3, 10, -2, p.cardShade).Children(func() {
+		ui.Box(c).Size(84, 84).Radius(9).Children(func() {
 			a.coverFill(c, pl.Cover(), 200, 9)
 		})
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(5).Children(func() {
@@ -270,8 +270,14 @@ func (a *app) playlistHeader(c *ui.Context, pl *netease.Playlist) {
 		cover, gap, title = 116, 16, 22
 	}
 	ui.Row(c).Gap(gap).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
-		ui.Box(c).Size(cover, cover).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
-			a.coverFill(c, pl.Cover(), 600, 14)
+		// The cover is asked for at the size it shows at, twice over for a
+		// dense screen: a phone's header is 116, where the desk's is 212.
+		px := 600
+		if a.phoneScreen(c) {
+			px = 280
+		}
+		a.cardShadow(c, ui.Box(c).Size(cover, cover).Radius(14), 18, 40, -10, p.cardShade).Children(func() {
+			a.coverFill(c, pl.Cover(), px, 14)
 		})
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
 			kind := "歌单"

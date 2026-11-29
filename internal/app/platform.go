@@ -1,7 +1,10 @@
 package app
 
 import (
+	"context"
 	"runtime"
+
+	"netease-music-mygo/plugins/display"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -24,6 +27,26 @@ func (a *app) phoneScreen(c *ui.Context) bool {
 	}
 	w, _ := c.Size()
 	return w < phoneWidth
+}
+
+// paceWindow keeps the phone's frames at 60 a second. The panel may refresh
+// at 120, and a frame that misses one of those refreshes reads as a stutter:
+// at 60 each frame has the time of two, which the eye takes as steady.
+func (a *app) paceWindow() {
+	mygo.App.WhenReady(func() {
+		_ = display.Pace(context.Background(), 60)
+	})
+}
+
+// cardShadow is the lift a card's art gets on the desk: a blurred edge
+// around it. A phone draws it flat. The blur is a pass over the pixels
+// around every card, and on a small screen it buys less than the frames it
+// costs.
+func (a *app) cardShadow(c *ui.Context, el ui.Element, y, blur, spread float32, shade ui.Color) ui.Element {
+	if a.phoneScreen(c) {
+		return el
+	}
+	return el.Shadow(0, y, blur, spread, shade)
 }
 
 // windowOptions are the main window's: a desktop's title bar, sidebar

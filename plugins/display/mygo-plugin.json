@@ -1,0 +1,9 @@
+{
+  "mobile": {
+    "id": "display",
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "DisplayPlugin"
+    }
+  }
+}
